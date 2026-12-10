@@ -2,7 +2,7 @@
   "id": "total-word-count",
   "name": "Total Word Count",
   "version": "1.0.0",
-  "description": "Calculate the total word count across all Markdown and text files in your vault with a real-time progress banner.",
+  "description": "Calculate total word count across Markdown and text files in your vault with a real-time progress banner.",
   "author": "VenturaNotes",
   "searchKeywords": [
     "word count",
