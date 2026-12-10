@@ -7,7 +7,7 @@ The Total Word Count extension for Mirage Editor scans your entire vault asynchr
 - Asynchronous vault scanning that yields to the main thread to prevent UI freezing.
 - Real-time progress tracking overlay with percentage, file counts, and running word totals.
 - Support for counting words in Markdown (.md, .markdown) files, with optional inclusion of plain text (.txt) files.
-- Automatic ignoring of system and hidden directories (such as .git, .mirage-editor, and node_modules).
+- Automatic ignoring of system and hidden directories (such as .git, .mirage-editor, .trash, and node_modules).
 - Option to exclude YAML frontmatter blocks and task list prefixes from word calculations.
 - Reads from currently open editor tabs to ensure unsaved changes are included in the count.
 
@@ -23,4 +23,4 @@ The Total Word Count extension for Mirage Editor scans your entire vault asynchr
 ## Configuration
 Access the extension settings via the Mirage Editor settings panel:
 - **Include Plain Text (.txt) Files**: Toggle whether to count words in `.txt` files in addition to markdown notes.
-- **Exclude Frontmatter**: Toggle whether to ignore YAML metadata blocks at the top of markdown notes.
+- **Exclude YAML Frontmatter**: Toggle whether to ignore YAML metadata blocks at the top of markdown notes.
