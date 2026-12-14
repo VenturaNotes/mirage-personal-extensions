@@ -1,0 +1,15 @@
+{
+  "id": "notetriage",
+  "name": "NoteTriage",
+  "version": "1.2.4",
+  "description": "Keyboard-driven block-by-block triage, scheduling, tagging, and filing for Markdown notes in Mirage Editor.",
+  "author": "venturanotes",
+  "searchKeywords": [
+    "triage",
+    "notes",
+    "organize",
+    "productivity",
+    "workflow",
+    "keyboard"
+  ]
+}
