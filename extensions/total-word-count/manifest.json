@@ -1,0 +1,14 @@
+{
+  "id": "total-word-count",
+  "name": "Total Word Count",
+  "version": "1.1.0",
+  "description": "Calculate total word count across Markdown and text files in your workspace with a real-time progress banner.",
+  "author": "venturanotes",
+  "searchKeywords": [
+    "word count",
+    "statistics",
+    "vault scanner",
+    "counter",
+    "notes"
+  ]
+}
