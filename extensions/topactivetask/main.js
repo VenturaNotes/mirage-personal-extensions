@@ -1,6 +1,7 @@
 const STATUS_BAR_ID = 'topactivetask-status';
 
 const DEFAULT_SETTINGS = {
+  enabled: true,
   filePath: '',
   showInStatusBar: true,
   stripPrefix: true,
@@ -82,6 +83,13 @@ module.exports = class TopActiveTaskExtension {
       description: 'Use the first non-empty line (excluding YAML frontmatter) of a chosen markdown file as your active task.',
       settings: [
         {
+          key: 'enabled',
+          name: 'Active Task Tracking Enabled',
+          description: 'Enable or deactivate active task parsing and status bar display.',
+          type: 'toggle',
+          default: this.settings.enabled
+        },
+        {
           key: 'filePath',
           name: 'Task Markdown File',
           description: 'Workspace-relative path to the markdown file whose top line is your active task (e.g. Tasks/Active.md).',
@@ -122,6 +130,12 @@ module.exports = class TopActiveTaskExtension {
     });
 
     this.addCommand({
+      id: 'topactivetask:toggle-enabled',
+      name: 'TopActiveTask: Toggle Active Task Tracking (Turn On/Off)',
+      callback: () => this.toggleEnabled()
+    });
+
+    this.addCommand({
       id: 'topactivetask:select-file',
       name: 'TopActiveTask: Select Active Task File',
       callback: () => this.selectTaskFile()
@@ -130,6 +144,7 @@ module.exports = class TopActiveTaskExtension {
     if (typeof this.registerEvent === 'function') {
       this.registerEvent(
         this.app.workspace.onChange((ev) => {
+          if (!this.settings.enabled) return;
           if (this.isTargetPath(ev && ev.path)) {
             this.scheduleRefresh(40);
           }
@@ -138,6 +153,7 @@ module.exports = class TopActiveTaskExtension {
 
       this.registerEvent(
         this.app.events.on('file-modified', (filePath) => {
+          if (!this.settings.enabled) return;
           if (this.isTargetPath(filePath)) {
             this.scheduleRefresh(40);
           }
@@ -146,6 +162,7 @@ module.exports = class TopActiveTaskExtension {
 
       this.registerEvent(
         this.app.events.on('file-deleted', (filePath) => {
+          if (!this.settings.enabled) return;
           if (this.isTargetPath(filePath)) {
             this.scheduleRefresh(40);
           }
@@ -154,6 +171,7 @@ module.exports = class TopActiveTaskExtension {
 
       this.registerEvent(
         this.app.events.on('cache-updated', (filePath) => {
+          if (!this.settings.enabled) return;
           if (this.isTargetPath(filePath)) {
             this.scheduleRefresh(40);
           }
@@ -162,12 +180,14 @@ module.exports = class TopActiveTaskExtension {
 
       this.registerEvent(
         this.app.events.on('workspace-opened', () => {
+          if (!this.settings.enabled) return;
           this.scheduleRefresh(60);
         })
       );
 
       this.registerEvent(
         this.app.layout.events.on('active-tab-change', () => {
+          if (!this.settings.enabled) return;
           this.scheduleRefresh(40);
         })
       );
@@ -175,6 +195,7 @@ module.exports = class TopActiveTaskExtension {
 
     if (this.app.layout && this.app.layout.rootEl) {
       this._onRootKeyUp = () => {
+        if (!this.settings.enabled) return;
         const active = this.app.layout.getActiveFile();
         if (active && this.isTargetPath(active.path)) {
           this.scheduleRefresh(120);
@@ -199,12 +220,54 @@ module.exports = class TopActiveTaskExtension {
     this.removeStatusBar();
   }
 
+  async toggleEnabled() {
+    await this.setEnabled(!this.settings.enabled);
+  }
+
+  async setEnabled(enabled) {
+    const nextState = Boolean(enabled);
+    if (this.settings.enabled === nextState) {
+      this.app.notify({
+        title: 'TopActiveTask',
+        body: nextState ? 'Active task tracking is already active.' : 'Active task tracking is already deactivated.',
+        type: 'info'
+      });
+      return;
+    }
+
+    this.settings.enabled = nextState;
+    if (!nextState && this._refreshTimer) {
+      clearTimeout(this._refreshTimer);
+      this._refreshTimer = null;
+    }
+
+    if (this.settingTab && Array.isArray(this.settingTab.settings)) {
+      const item = this.settingTab.settings.find((s) => s.key === 'enabled');
+      if (item) item.default = this.settings.enabled;
+    }
+
+    await this.saveData(this.settings);
+    this.syncStatusBarVisibility();
+    this.refresh({ silent: true });
+
+    this.app.notify({
+      title: 'TopActiveTask',
+      body: nextState ? 'Active task tracking activated.' : 'Active task tracking deactivated.',
+      type: nextState ? 'success' : 'info'
+    });
+  }
+
   async onSettingChange(key, value) {
     if (key === 'filePath') {
       this.settings.filePath = normalizePath(value);
       this._lastNotifiedKey = null;
     } else {
       this.settings[key] = value;
+    }
+
+    if (key === 'enabled' && !value && this._refreshTimer) {
+      clearTimeout(this._refreshTimer);
+      this._refreshTimer = null;
     }
 
     if (this.settingTab && Array.isArray(this.settingTab.settings)) {
@@ -224,12 +287,14 @@ module.exports = class TopActiveTaskExtension {
   }
 
   isTargetPath(candidatePath) {
+    if (!this.settings.enabled) return false;
     const target = normalizePath(this.settings.filePath);
     if (!target || !candidatePath) return false;
     return normalizePath(candidatePath) === target;
   }
 
   scheduleRefresh(delay = 50) {
+    if (!this.settings.enabled) return;
     if (this._refreshTimer) {
       clearTimeout(this._refreshTimer);
     }
@@ -318,6 +383,10 @@ module.exports = class TopActiveTaskExtension {
   }
 
   getActiveTaskInfo() {
+    if (!this.settings.enabled) {
+      return { status: 'disabled', filePath: '', task: null, displayText: '', lineIndex: -1, lineNumber: -1 };
+    }
+
     const filePath = normalizePath(this.settings.filePath);
     if (!filePath) {
       return { status: 'unconfigured', filePath: '', task: null, displayText: '', lineIndex: -1, lineNumber: -1 };
@@ -345,7 +414,7 @@ module.exports = class TopActiveTaskExtension {
   }
 
   syncStatusBarVisibility() {
-    if (!this.settings.showInStatusBar) {
+    if (!this.settings.enabled || !this.settings.showInStatusBar) {
       this.removeStatusBar();
       return;
     }
@@ -379,6 +448,16 @@ module.exports = class TopActiveTaskExtension {
   }
 
   refresh(options = {}) {
+    if (!this.settings.enabled) {
+      this.currentTask = null;
+      this._lastNotifiedKey = null;
+      if (this._refreshTimer) {
+        clearTimeout(this._refreshTimer);
+        this._refreshTimer = null;
+      }
+      return;
+    }
+
     const info = this.getActiveTaskInfo();
     const prevTask = this.currentTask;
     this.currentTask = info;
@@ -453,6 +532,15 @@ module.exports = class TopActiveTaskExtension {
   }
 
   async openTaskFile() {
+    if (!this.settings.enabled) {
+      this.app.notify({
+        title: 'TopActiveTask',
+        body: 'Active task tracking is deactivated. Enable it to view active tasks.',
+        type: 'warning'
+      });
+      return;
+    }
+
     const info = this.getActiveTaskInfo();
     if (info.status === 'unconfigured') {
       await this.selectTaskFile();
@@ -523,6 +611,15 @@ module.exports = class TopActiveTaskExtension {
   }
 
   showCurrentTaskNotification() {
+    if (!this.settings.enabled) {
+      this.app.notify({
+        title: 'TopActiveTask',
+        body: 'Active task tracking is currently deactivated.',
+        type: 'warning'
+      });
+      return;
+    }
+
     const info = this.getActiveTaskInfo();
     if (info.status === 'unconfigured') {
       this.app.notify({
@@ -560,6 +657,15 @@ module.exports = class TopActiveTaskExtension {
   }
 
   async addTopTaskPrompt() {
+    if (!this.settings.enabled) {
+      this.app.notify({
+        title: 'TopActiveTask',
+        body: 'Active task tracking is currently deactivated.',
+        type: 'warning'
+      });
+      return;
+    }
+
     const filePath = normalizePath(this.settings.filePath);
     if (!filePath) {
       this.app.notify({
@@ -610,6 +716,15 @@ module.exports = class TopActiveTaskExtension {
   }
 
   completeTopTask() {
+    if (!this.settings.enabled) {
+      this.app.notify({
+        title: 'TopActiveTask',
+        body: 'Active task tracking is currently deactivated.',
+        type: 'warning'
+      });
+      return;
+    }
+
     const info = this.getActiveTaskInfo();
     if (info.status !== 'active') {
       this.showCurrentTaskNotification();
@@ -634,6 +749,15 @@ module.exports = class TopActiveTaskExtension {
   }
 
   deferTopTask() {
+    if (!this.settings.enabled) {
+      this.app.notify({
+        title: 'TopActiveTask',
+        body: 'Active task tracking is currently deactivated.',
+        type: 'warning'
+      });
+      return;
+    }
+
     const info = this.getActiveTaskInfo();
     if (info.status !== 'active') {
       this.showCurrentTaskNotification();
